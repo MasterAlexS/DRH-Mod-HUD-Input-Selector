@@ -429,8 +429,8 @@ class FlashHudPatcher {
 			if (chat.mSlider == null || chat.mSlider.root == null) {
 				continue;
 			}
+			chat.mScrollGlyphGeneration = chat.mScrollGlyphGeneration + 1;
 			if (chat.mScrollUpGlyph != null || chat.mScrollDownGlyph != null) {
-				chat.mScrollGlyphGeneration = chat.mScrollGlyphGeneration + 1;
 				chat.removeScrollGlyphs();
 			}
 
@@ -569,6 +569,7 @@ class FlashHudPatcher {
 		if (elem == null || elem.root == null) {
 			return;
 		}
+		stripVanillaEquipPopupBitmaps(elem.root, store);
 		var path = catalog.resolveActionPath(facade, config, resolvedDevice, action);
 		if (path != "" && !store.hasFailedPath(path)) {
 			if (elem.label != null) {
@@ -597,7 +598,7 @@ class FlashHudPatcher {
 		}
 	}
 
-	function isTrackedBitmap(bmp:Bitmap):Bool {
+	public function isTrackedBitmap(bmp:Bitmap):Bool {
 		for (entry in trackedGlyphs) {
 			if (entry.bitmap == bmp) {
 				return true;

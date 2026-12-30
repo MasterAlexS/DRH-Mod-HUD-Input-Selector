@@ -8,8 +8,10 @@ import openfl.events.MouseEvent;
 import steamInput.SteamInputManager;
 
 /**
- * Owns input device detection ("kbm" vs "controller") and neutralizes DRH's own
- * automatic last-input prompt detection so vanilla UI never fights this mod.
+ * Owns input device detection ("kbm" vs "controller"), keeps DRH's
+ * mLastInputWasController / mControllerPromptsWereWanted synced to the resolved
+ * device, and intercepts vanilla prompt-change events so vanilla HUD code never
+ * fights this mod.
  */
 @:access(steamInput.SteamInputManager)
 class DeviceDetector {
@@ -49,12 +51,14 @@ class DeviceDetector {
 		this.onGlyphsUpdated = onGlyphsUpdated;
 		this.onControllerDisconnected = onControllerDisconnected;
 
-		neutralizeVanillaPromptState();
-
 		var sim = facade.steamInputManager;
 		wasSteamInputReady = sim != null && sim.isSteamInputReady;
-		lastUsedDevice = ((sim != null && sim.isRunningOnSteamDeck) || (wasSteamInputReady && isAnalogControllerActive())) ? "controller" : "kbm";
+		lastUsedDevice = (
+			(sim != null && (sim.isRunningOnSteamDeck || sim.mLastInputWasController))
+			|| (wasSteamInputReady && isAnalogControllerActive())
+		) ? "controller" : "kbm";
 
+		syncVanillaPromptState();
 		hookListeners();
 	}
 
@@ -66,12 +70,12 @@ class DeviceDetector {
 		};
 	}
 
-	public function neutralizeVanillaPromptState():Void {
+	public function syncVanillaPromptState():Void {
 		var sim = facade != null ? facade.steamInputManager : null;
 		if (sim == null) {
 			return;
 		}
-		sim.mLastInputWasController = false;
+		sim.mLastInputWasController = (getResolvedDevice() == "controller");
 		sim.mControllerPromptsWereWanted = sim.wantsControllerPrompts;
 	}
 
@@ -86,8 +90,6 @@ class DeviceDetector {
 			hookStageEvents();
 		}
 
-		neutralizeVanillaPromptState();
-
 		var sim = facade.steamInputManager;
 		var ready = sim != null && sim.isSteamInputReady;
 		if (wasSteamInputReady && !ready) {
@@ -101,6 +103,8 @@ class DeviceDetector {
 		} else if (!wasSteamInputReady && ready) {
 			wasSteamInputReady = true;
 		}
+
+		syncVanillaPromptState();
 
 		if (config.promptMode != "auto" || !ready || lastUsedDevice == "controller") {
 			return;
@@ -176,7 +180,7 @@ class DeviceDetector {
 
 	function onInterceptControllerConnectionChanged(e:Event):Void {
 		e.stopImmediatePropagation();
-		neutralizeVanillaPromptState();
+		syncVanillaPromptState();
 	}
 
 	function onInterceptSteamGlyphsChanged(e:Event):Void {
@@ -258,6 +262,7 @@ class DeviceDetector {
 			return;
 		}
 		lastUsedDevice = device;
+		syncVanillaPromptState();
 		if (config.promptMode == "auto" && onDeviceChanged != null) {
 			onDeviceChanged();
 		}

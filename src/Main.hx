@@ -9,6 +9,7 @@ import mods.api.Subscription;
 import mods.api.dungeon.Floor;
 import mods.api.dungeon.Hero;
 import openfl.Lib;
+import openfl.display.Bitmap;
 import openfl.display.DisplayObject;
 import openfl.display.DisplayObjectContainer;
 import openfl.display.MovieClip;
@@ -184,7 +185,20 @@ class Main extends Mod {
 				var isLayer30 = (layerId == 30);
 				var handler = function(e:Event) {
 					var targetDisp:DisplayObject = Std.isOfType(e.target, DisplayObject) ? cast e.target : null;
-					if (targetDisp == null || targetDisp.parent != layer) {
+					if (targetDisp == null) {
+						return;
+					}
+					if (targetDisp.parent != layer) {
+						if (
+							!isLayer30
+							&& Std.isOfType(targetDisp, Bitmap)
+							&& flashPatcher != null
+							&& !flashPatcher.isTrackedBitmap(cast targetDisp)
+							&& Math.abs(targetDisp.x - 13) < 2
+							&& Math.abs(targetDisp.y + 50) < 2
+						) {
+							flashUiDirty = true;
+						}
 						return;
 					}
 					if (!Std.isOfType(targetDisp, DisplayObjectContainer)) {
@@ -210,6 +224,9 @@ class Main extends Mod {
 	}
 
 	function onConfigChanged(glyphPrefChanged:Bool):Void {
+		if (detector != null) {
+			detector.syncVanillaPromptState();
+		}
 		if (store != null) {
 			store.clearFailedPaths();
 		}
